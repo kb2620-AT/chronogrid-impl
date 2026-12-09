@@ -19,6 +19,7 @@ export const authTests:TestCase[]=[
   {id:'T-AUTH-015',level:1,description:'hasRole writer!>=admin',run:()=>hasRole('writer','admin'),expected:false},
   {id:'T-AUTH-016',level:1,description:'health ist public',run:()=>getRequiredRole('GET','/v1/health'),expected:'public'},
   {id:'T-AUTH-017',level:1,description:'openapi ist public',run:()=>getRequiredRole('GET','/v1/openapi.json'),expected:'public'},
+  {id:'T-AUTH-036',level:1,description:'Sicherheit: /v1/auth/token ist nicht public',run:()=>getRequiredRole('GET','/v1/auth/token')!=='public',expected:true},
   {id:'T-AUTH-018',level:1,description:'GET timepoints=reader',run:()=>getRequiredRole('GET','/v1/timepoints'),expected:'reader'},
   {id:'T-AUTH-019',level:1,description:'POST timepoints=writer',run:()=>getRequiredRole('POST','/v1/timepoints'),expected:'writer'},
   {id:'T-AUTH-020',level:1,description:'DELETE files=writer',run:()=>getRequiredRole('DELETE','/v1/files/abc'),expected:'writer'},

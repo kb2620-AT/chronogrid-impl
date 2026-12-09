@@ -41,7 +41,7 @@ pnpm test                    # 204/204 Tests
 pnpm api:dev                 # http://localhost:3000
 # → GET /v1/docs             # Swagger UI
 # → GET /v1/usecases         # UC1–UC5 Übersicht
-# → GET /v1/auth/token?role=writer  # Dev-Token
+# Token: kein Ausgabe-Endpunkt ohne Anmeldedaten; Tests nutzen TEST_TOKENS im Prozess
 
 docker compose up -d         # PostgreSQL
 pnpm pg:test                 # DB-Check

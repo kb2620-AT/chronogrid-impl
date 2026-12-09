@@ -11,8 +11,11 @@ export const apiTests:TestCase[]=[
   {id:'T-API-001',level:2,description:'GET /v1/health → 200',run:async()=>(await get('/v1/health')).status,expected:200},
   {id:'T-API-002',level:2,description:'health status=ok',run:async()=>((await get('/v1/health')).body as Record<string,unknown>)['status'],expected:'ok'},
   {id:'T-API-003',level:2,description:'GET /v1/openapi.json → 200',run:async()=>(await get('/v1/openapi.json')).status,expected:200},
-  {id:'T-API-004',level:2,description:'GET /v1/auth/token → 200',run:async()=>(await get('/v1/auth/token?role=reader')).status,expected:200},
-  {id:'T-API-005',level:2,description:'auth/token gibt token zurück',run:async()=>typeof((await get('/v1/auth/token?role=writer')).body as Record<string,unknown>)['token'],expected:'string'},
+  // Sicherheitskorrektur 12/2026: T-API-004/005 prüften die Ausgabe eines Tokens ohne Anmeldedaten als Sollverhalten; ersetzt durch T-SEC-001 bis T-SEC-004.
+  {id:'T-SEC-001',level:1,description:'Sicherheit: GET /v1/auth/token?role=admin ohne Anmeldedaten wird abgewiesen (401, 404 oder 405)',run:async()=>[401,404,405].includes((await get('/v1/auth/token?role=admin')).status),expected:true},
+  {id:'T-SEC-002',level:1,description:'Sicherheit: Antwort auf GET /v1/auth/token?role=writer ohne Anmeldedaten enthält kein Token',run:async()=>{await startServer();const b=await (await fetch(`${BASE}/v1/auth/token?role=writer`)).text();return /"(access_token|id_token|refresh_token|token|jwt)"\s*:/i.test(b)||/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./.test(b);},expected:false},
+  {id:'T-SEC-003',level:1,description:'Sicherheit: GET /v1/auth/token?role=admin mit reader-Token → 404 (kein Ausgabe-Endpunkt, auch nicht für Angemeldete)',run:async()=>(await get('/v1/auth/token?role=admin','reader')).status,expected:404},
+  {id:'T-SEC-004',level:1,description:'Sicherheit: OpenAPI-Beschreibung enthält keinen Pfad /v1/auth/token',run:async()=>{const{openApiSpec}=await import('cg-api/openapi.js' as string);return Object.keys((openApiSpec as{paths:Record<string,unknown>}).paths).includes('/v1/auth/token');},expected:false},
   {id:'T-API-006',level:2,description:'GET timepoints ohne Token → 401',run:async()=>(await get('/v1/timepoints')).status,expected:401},
   {id:'T-API-007',level:2,description:'POST timepoints ohne Token → 401',run:async()=>(await post('/v1/timepoints',{domain:'TAI',value:'1'})).status,expected:401},
   {id:'T-API-008',level:2,description:'GET domains ohne Token → 401',run:async()=>(await get('/v1/domains')).status,expected:401},

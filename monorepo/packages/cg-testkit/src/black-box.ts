@@ -29,9 +29,11 @@ async function bbPost(base: string, path: string, data: unknown, token?: string)
 // ── Black-box-Testsuite erzeugen ──────────────────────────────────────────────
 
 export function buildBlackBoxTests(target: string): TestCase[] {
-  // Token wird vom /v1/auth/token-Endpoint des Targets geholt
-  let writerToken = '';
-  let readerToken = '';
+  // Sicherheitskorrektur 12/2026: Tokens werden nicht mehr ohne Anmeldedaten vom Target bezogen.
+  // Sie werden über die Umgebungsvariablen CG_BB_WRITER_TOKEN und CG_BB_READER_TOKEN übergeben.
+  // Fehlen sie, schlagen BB-010/BB-011 fehl.
+  const writerToken = process.env['CG_BB_WRITER_TOKEN'] ?? '';
+  const readerToken = process.env['CG_BB_READER_TOKEN'] ?? '';
 
   return [
 
@@ -52,24 +54,21 @@ export function buildBlackBoxTests(target: string): TestCase[] {
       run: async () => (await bbGet(target, '/v1/openapi.json')).status,
       expected: 200 },
 
-    // ── Auth / Token-Endpoint ────────────────────────────────────────────────
+    // ── Auth / Token ─────────────────────────────────────────────────────────
 
     { id:'BB-010', suite:'BlackBox', level:2,
-      description:'BB: GET /v1/auth/token?role=writer → 200 mit token',
-      run: async () => {
-        const r = await bbGet(target, '/v1/auth/token?role=writer');
-        writerToken = r.body['token'] as string ?? '';
-        return r.status === 200 && typeof writerToken === 'string' && writerToken.length > 0;
-      },
+      description:'BB Vorbedingung: CG_BB_WRITER_TOKEN gesetzt (sonst schlagen die Tests mit writer-Token mit 401 fehl)',
+      run: async () => writerToken.length > 0,
       expected: true },
 
     { id:'BB-011', suite:'BlackBox', level:2,
-      description:'BB: GET /v1/auth/token?role=reader → 200 mit token',
-      run: async () => {
-        const r = await bbGet(target, '/v1/auth/token?role=reader');
-        readerToken = r.body['token'] as string ?? '';
-        return r.status === 200 && typeof readerToken === 'string' && readerToken.length > 0;
-      },
+      description:'BB Vorbedingung: CG_BB_READER_TOKEN gesetzt (sonst schlagen die Tests mit reader-Token mit 401 fehl)',
+      run: async () => readerToken.length > 0,
+      expected: true },
+
+    { id:'BB-012', suite:'BlackBox', level:1,
+      description:'BB: GET /v1/auth/token?role=admin ohne Anmeldedaten liefert kein Token',
+      run: async () => { const b = await (await fetch(`${target}/v1/auth/token?role=admin`)).text(); return !/"(access_token|id_token|refresh_token|token|jwt)"\s*:/i.test(b) && !/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./.test(b); },
       expected: true },
 
     // ── Auth-Schutz ──────────────────────────────────────────────────────────

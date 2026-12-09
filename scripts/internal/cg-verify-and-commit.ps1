@@ -23,8 +23,10 @@
 .HINWEISE
   - Voraussetzungen: node 22, pnpm 9, git. Fuer black-box zusaetzlich Docker.
   - OneDrive: vor git-Operationen Sync abwarten; .npmrc (shamefully-hoist) wird sichergestellt.
-  - JWT_SECRET ist lokal nicht noetig: die gepatchte auth.ts erzeugt im Dev-Modus ein
-    ephemeres Secret pro Prozess (Token werden im selben Prozess ausgestellt+geprueft).
+  - JWT_SECRET: Fuer das Black-box-Tor erzeugt das Skript ein zufaelliges Secret, das nur
+    fuer diesen Lauf gilt, und stellt damit die Test-Tokens aus (CG_BB_WRITER_TOKEN,
+    CG_BB_READER_TOKEN). Ohne gesetztes Secret erzeugt auth.ts im Dev-Modus ein ephemeres
+    Secret pro Prozess (Sicherheitskorrektur 12/2026: GET /v1/auth/token entfernt).
 #>
 #requires -Version 5.1
 [CmdletBinding()]
@@ -187,6 +189,17 @@ try {
     if($LASTEXITCODE -ne 0){ throw "Schema-Deploy fehlgeschlagen." }
     Ok "Schema eingespielt (inkl. Insert-only-Trigger)"
 
+    # Sicherheitskorrektur 12/2026: Der Ausgabe-Endpunkt GET /v1/auth/token ist entfernt.
+    # Die Black-box-Tests erhalten ihre Tokens ueber Umgebungsvariablen. Server und
+    # Token-Erzeugung teilen sich ein zufaelliges Secret, das nur fuer diesen Lauf gilt.
+    $jwtBytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($jwtBytes); $rng.Dispose()
+    $env:JWT_SECRET = [Convert]::ToBase64String($jwtBytes)
+    $bbTok = @(node --import tsx/esm -e "import {issueJWT} from './apps/cg-api/src/auth.ts'; console.log(issueJWT('bb-writer','writer',7200)); console.log(issueJWT('bb-reader','reader',7200));")
+    if($LASTEXITCODE -ne 0 -or $bbTok.Count -ne 2){ throw "Black-box-Tokens konnten nicht erzeugt werden." }
+    $env:CG_BB_WRITER_TOKEN = $bbTok[0]; $env:CG_BB_READER_TOKEN = $bbTok[1]
+    Ok "Black-box-Tokens erzeugt (writer, reader; gueltig 2 h)"
+
     Info "Starte Registry-API (apps\cg-api\src\server.ts) ..."
     $env:API_PORT="$ApiPort"; $env:API_HOST=$BindHost
     $env:STORAGE="postgres"; $env:PG_HOST=$PgHost; $env:PG_PORT="$PgPort"
@@ -258,4 +271,5 @@ catch {
 }
 finally {
   Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:JWT_SECRET, Env:CG_BB_WRITER_TOKEN, Env:CG_BB_READER_TOKEN -ErrorAction SilentlyContinue
 }

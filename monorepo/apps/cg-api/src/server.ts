@@ -6,7 +6,7 @@ import type{APIContext}from'./handlers.js';
 import*as handlers from'./handlers.js';
 import{handleGraphQL}from'./graphql.js';
 import*as webhooks from'./webhooks.js';
-import{checkAuth,getRequiredRole,issueJWT}from'./auth.js';
+import{checkAuth,getRequiredRole}from'./auth.js';
 import{UC_DESCRIPTIONS,UC_DOMAINS}from'cg-usecases';
 import type{CGRequest,CGResponse}from'./middleware.js';
 import{jsonResponse,errorResponse}from'./middleware.js';
@@ -16,15 +16,14 @@ const repos=createRepositories(pool,STORAGE==='postgres'?'postgres':'memory');
 console.log(`[cg-api] v0.9.0 | Storage: ${repos.backend} | Sprint 9: UC1-UC5 + Swagger UI`);
 if(pool)checkConnection(pool).then(ok=>console.log(ok?'[cg-api] PostgreSQL OK':'[cg-api] PostgreSQL nicht erreichbar'));
 const baseCtx:APIContext={timepoints:repos.timepoints,domains:repos.domains,manifests:repos.manifests,relations:repos.relations,segments:repos.segments,now:nowTaiNs};
-async function devToken(req:CGRequest,_c:APIContext):Promise<CGResponse>{const role=(req.query['role']??'reader') as 'admin'|'writer'|'reader';if(!['admin','writer','reader'].includes(role))return jsonResponse(422,{message:'role: admin|writer|reader'});return jsonResponse(200,{token:issueJWT(`dev-${role}`,role),role,expires_in:3600});}
+// Sicherheitskorrektur 12/2026: Entwicklungs-Endpunkt GET /v1/auth/token entfernt; er stellte ohne Anmeldedaten Tokens jeder Rolle aus.
 async function gqlHandler(req:CGRequest,ctx:APIContext):Promise<CGResponse>{try{const b=req.body as Record<string,unknown>;return jsonResponse(200,await handleGraphQL(b['query'] as string,b['variables'] as Record<string,unknown>|undefined,ctx));}catch(e){return errorResponse(e);}}
-async function gqlPlayground(_r:CGRequest,_c:APIContext):Promise<CGResponse>{return{status:200,headers:{'Content-Type':'text/html'},body:`<!DOCTYPE html><html><head><title>CG GraphQL</title><style>body{font-family:monospace;padding:2rem;background:#1a1a1a;color:#e0e0e0}h1{color:#4fc3f7}pre{background:#2a2a2a;padding:1rem;border-radius:4px}</style></head><body><h1>ChronoGrid GraphQL v0.9.0</h1><p>Token: <code>GET /v1/auth/token?role=writer</code> · <code>Authorization: Bearer &lt;token&gt;</code></p><pre>{ health { status version } }\nmutation { createTimepoint(domain:"TAI", value:"1742041937") { machine_id cgta } }</pre></body></html>`};}
+async function gqlPlayground(_r:CGRequest,_c:APIContext):Promise<CGResponse>{return{status:200,headers:{'Content-Type':'text/html'},body:`<!DOCTYPE html><html><head><title>CG GraphQL</title><style>body{font-family:monospace;padding:2rem;background:#1a1a1a;color:#e0e0e0}h1{color:#4fc3f7}pre{background:#2a2a2a;padding:1rem;border-radius:4px}</style></head><body><h1>ChronoGrid GraphQL v0.9.0</h1><p><code>Authorization: Bearer &lt;token&gt;</code></p><pre>{ health { status version } }\nmutation { createTimepoint(domain:"TAI", value:"1742041937") { machine_id cgta } }</pre></body></html>`};}
 async function swaggerUI(_r:CGRequest,_c:APIContext):Promise<CGResponse>{const{openApiSpec}=await import('./openapi.js');return{status:200,headers:{'Content-Type':'text/html'},body:`<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><title>ChronoGrid API Docs</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.0/swagger-ui.min.css"></head><body><div id="swagger-ui"></div><script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.11.0/swagger-ui-bundle.min.js"><\/script><script>SwaggerUIBundle({spec:${JSON.stringify(openApiSpec)},dom_id:'#swagger-ui',presets:[SwaggerUIBundle.presets.apis],deepLinking:true,tryItOutEnabled:true});<\/script></body></html>`};}
 async function listUC(_r:CGRequest,_c:APIContext):Promise<CGResponse>{return jsonResponse(200,{cgApp:'CG-APP-0600 v0.5',useCases:Object.entries(UC_DESCRIPTIONS).map(([id,desc])=>({id,description:desc})),domains:UC_DOMAINS});}
 type HandlerFn=(req:CGRequest,ctx:APIContext)=>Promise<CGResponse>;
 interface Route{method:string;pattern:string;handler:HandlerFn;}
 const routes:Route[]=[
-  {method:'GET',pattern:'/v1/auth/token',handler:devToken},
   {method:'GET',pattern:'/v1/health',handler:handlers.getHealth},
   {method:'GET',pattern:'/v1/openapi.json',handler:handlers.getOpenApi},
   {method:'GET',pattern:'/v1/docs',handler:swaggerUI},
@@ -69,6 +68,6 @@ export const server=createServer(async(req:IncomingMessage,res:ServerResponse)=>
   if(!match){send(res,jsonResponse(404,{message:`${method} ${path} nicht gefunden`}));return;}
   try{const body=await parseBody(req);const cgReq:CGRequest={method,path,params:match.params,query:parseQuery(url),body,headers:req.headers as Record<string,string|string[]|undefined>};const{ctx,error}=applyAuth(cgReq,path);if(error){send(res,error);return;}send(res,await match.handler(cgReq,ctx));}catch(err){send(res,errorResponse(err));}
 });
-server.listen(PORT,HOST,()=>{console.log(`[cg-api] http://${HOST}:${PORT}`);console.log(`[cg-api] Swagger: GET /v1/docs | Use Cases: GET /v1/usecases | Token: GET /v1/auth/token?role=writer`);});
+server.listen(PORT,HOST,()=>{console.log(`[cg-api] http://${HOST}:${PORT}`);console.log(`[cg-api] Swagger: GET /v1/docs | Use Cases: GET /v1/usecases`);});
 process.on('SIGTERM',async()=>{server.close(async()=>{if(pool)await closePool();process.exit(0);});});
 process.on('SIGINT',async()=>{server.close(async()=>{if(pool)await closePool();process.exit(0);});});
