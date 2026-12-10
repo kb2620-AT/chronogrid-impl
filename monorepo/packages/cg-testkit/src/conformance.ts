@@ -70,6 +70,7 @@ if (mode === 'in-process') {
           InMemoryManifestRepository, InMemoryRelationRepository,
           InMemorySegmentRepository }    = await import('cg-storage/repository.js');
   const { nowTaiNs } = await import('cg-engine/engine.js');
+  const { TEST_TOKENS, verifyJWT } = await import('cg-api/auth.js');
 
   type APIContext = Awaited<typeof import('cg-api/handlers.js')>['APIContext'] extends infer T ? T : never;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,6 +81,8 @@ if (mode === 'in-process') {
     relations:  new InMemoryRelationRepository(),
     segments:   new InMemorySegmentRepository(),
     now:        nowTaiNs,
+    // Sicherheitskorrektur 12/2026: Kontext wie nach Anmeldung als writer (schreibende GraphQL-Mutationen verlangen writer).
+    principal:  verifyJWT(TEST_TOKENS.writer()),
   });
 
   type GQL = { data?: Record<string, unknown>; errors?: unknown[] };

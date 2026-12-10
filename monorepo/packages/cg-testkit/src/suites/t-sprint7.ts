@@ -12,6 +12,7 @@ import {
 } from 'cg-storage/repository.js';
 import type { APIContext } from 'cg-api/handlers.js';
 import { nowTaiNs } from 'cg-engine/engine.js';
+import { TEST_TOKENS, verifyJWT } from 'cg-api/auth.js';
 
 // Minimal APIContext für Tests
 function makeCtx(): APIContext {
@@ -22,6 +23,8 @@ function makeCtx(): APIContext {
     relations:  new InMemoryRelationRepository(),
     segments:   new InMemorySegmentRepository(),
     now:        nowTaiNs,
+    // Sicherheitskorrektur 12/2026: Kontext wie nach Anmeldung als writer (schreibende GraphQL-Mutationen verlangen writer).
+    principal:  verifyJWT(TEST_TOKENS.writer()),
   };
 }
 

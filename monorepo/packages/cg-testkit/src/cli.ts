@@ -13,6 +13,7 @@ import{handleGraphQL}from'cg-api/graphql.js';
 import{signPayload,verifySignature}from'cg-api/webhooks.js';
 import{InMemoryTimepointRepository,InMemoryDomainRepository,InMemoryManifestRepository,InMemoryRelationRepository,InMemorySegmentRepository}from'cg-storage/repository.js';
 import{nowTaiNs}from'cg-engine/engine.js';
+import{TEST_TOKENS,verifyJWT}from'cg-api/auth.js';
 import type{APIContext}from'cg-api/handlers.js';
 import type{TestCase}from'./runner.js';
 import{writeFileSync}from'node:fs';
@@ -20,7 +21,7 @@ const args=process.argv.slice(2);
 const level=parseInt(args[args.indexOf('--level')+1]??'3',10) as 1|2|3;
 const isJson=args.includes('--json');
 const doReport=args.includes('--report');
-function makeCtx():APIContext{return{timepoints:new InMemoryTimepointRepository(),domains:new InMemoryDomainRepository(),manifests:new InMemoryManifestRepository(),relations:new InMemoryRelationRepository(),segments:new InMemorySegmentRepository(),now:nowTaiNs};}
+function makeCtx():APIContext{return{timepoints:new InMemoryTimepointRepository(),domains:new InMemoryDomainRepository(),manifests:new InMemoryManifestRepository(),relations:new InMemoryRelationRepository(),segments:new InMemorySegmentRepository(),now:nowTaiNs,principal:verifyJWT(TEST_TOKENS.writer())};}// Sicherheitskorrektur 12/2026: Kontext wie nach Anmeldung als writer (schreibende GraphQL-Mutationen verlangen writer).
 type GQL={data?:Record<string,unknown>;errors?:unknown[]};
 const sprint7Tests:TestCase[]=[
   {id:'T-S7-001',level:2,description:'GraphQL health',run:async()=>((await handleGraphQL('{ health { status } }',undefined,makeCtx())) as GQL).data?.['health'],expected:{status:'ok'}},

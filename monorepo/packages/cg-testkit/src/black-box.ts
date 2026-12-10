@@ -71,6 +71,11 @@ export function buildBlackBoxTests(target: string): TestCase[] {
       run: async () => { const b = await (await fetch(`${target}/v1/auth/token?role=admin`)).text(); return !/"(access_token|id_token|refresh_token|token|jwt)"\s*:/i.test(b) && !/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./.test(b); },
       expected: true },
 
+    { id:'BB-013', suite:'BlackBox', level:1,
+      description:'BB: GraphQL createTimepoint mit reader-Token → CG-E-012.002 (Sicherheitskorrektur 12/2026)',
+      run: async () => { const r = await bbPost(target, '/v1/graphql', { query:'mutation{createTimepoint(domain:"TAI",value:"1742041903"){machine_id}}' }, readerToken); return (r.body as { errors?: { extensions?: { cg_code?: string } }[] }).errors?.[0]?.extensions?.cg_code; },
+      expected: 'CG-E-012.002' },
+
     // ── Auth-Schutz ──────────────────────────────────────────────────────────
 
     { id:'BB-020', suite:'BlackBox', level:2,
